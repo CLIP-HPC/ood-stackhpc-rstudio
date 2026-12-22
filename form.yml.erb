@@ -170,6 +170,17 @@ attributes:
 <%- RStudioQos.hour_options(max_hours).each do |h| -%>
       - ["<%= h %>", "<%= h %>"]
 <%- end -%>
+  fresh_session:
+    widget: "check_box"
+    label: "Start a fresh R session"
+    value: "0"
+    checked_value: "1"
+    unchecked_value: "0"
+    help: |
+      Start with an empty workspace, as on legacy CBE: the session does not resume the
+      R session, variables and open files of earlier RStudio sessions, and does not load
+      `.RData` from the working directory. Nothing from this session is carried over to
+      later ones either. Your files, packages and RStudio settings are not affected.
   bc_email_on_started: ""
 form:
   - rstudio_module
@@ -180,4 +191,5 @@ form:
   - cores
   - ram
   - bc_num_hours
+  - fresh_session
   - bc_email_on_started
