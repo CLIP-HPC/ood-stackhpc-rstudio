@@ -283,29 +283,46 @@ fi
 # fresh session #
 #################
 # By default RStudio keeps its per-user session state in ~/.local/share/rstudio,
-# which every OnDemand session shares: when a job ends, the R session is
-# suspended there and the next session resumes it (workspace, open files,
-# history). For a fresh session, point RStudio's user data at a directory of
-# this job instead, so it neither resumes earlier sessions nor leaves state
-# for later ones, and don't restore or save .RData. Settings in
+# which every OnDemand session shares: a session suspended there (when idle) is
+# resumed by every later session (workspace, open files), and ~/.RData is
+# loaded at startup. For a fresh session, point RStudio's user data at a
+# directory of this job instead, so it neither resumes earlier sessions nor
+# leaves state for later ones, and don't restore or save .RData. Settings in
 # ~/.config/rstudio, packages and the user's files are unaffected.
 #
-# RSTUDIO_DATA_HOME is set by a wrapper around rsession rather than exported
-# here, so it reaches rsession however rserver builds the session environment
-# (see above). The short symlink path keeps RStudio's socket paths in limits.
+# Both are done by a wrapper around rsession (--rsession-path):
+# - it sets RSTUDIO_DATA_HOME, so the variable reaches rsession however rserver
+#   builds the session environment. The short symlink path keeps RStudio's
+#   socket paths in limits.
+# - it forces --r-restore-workspace 0. When a browser starts the session,
+#   rserver passes --r-restore-workspace 2 (use the user's preference) on the
+#   rsession command line, which overrides r-restore-workspace in
+#   rsession.conf, so the wrapper drops that argument and passes 0 instead.
 echo "[$(date +%T)] fresh session: not resuming earlier RStudio sessions or loading .RData"
 mkdir -p "$RSTUDIO_DATA_DIR/data-home"
 RSESSION_BIN="$(dirname "$(readlink -f "$(command -v rserver)")")/rsession"
-cat > "$RSTUDIO_DATA_DIR/rsession-fresh.sh" <<EOF
-#!/bin/bash
-export RSTUDIO_DATA_HOME="$RSTUDIO_DATA_DIR_SYMLINK/data-home"
-exec "$RSESSION_BIN" "\$@"
+{
+  echo '#!/bin/bash'
+  printf 'export RSTUDIO_DATA_HOME=%q\n' "$RSTUDIO_DATA_DIR_SYMLINK/data-home"
+  printf 'RSESSION_BIN=%q\n' "$RSESSION_BIN"
+  cat <<'EOF'
+args=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --r-restore-workspace) shift; [[ $# -gt 0 ]] && shift ;;
+    --r-restore-workspace=*) shift ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+exec "$RSESSION_BIN" "${args[@]}" --r-restore-workspace 0
 EOF
+} > "$RSTUDIO_DATA_DIR/rsession-fresh.sh"
 chmod 700 "$RSTUDIO_DATA_DIR/rsession-fresh.sh"
 EXTRA_OPTS="$EXTRA_OPTS --rsession-path=$RSTUDIO_DATA_DIR_SYMLINK/rsession-fresh.sh"
 
-# override the user/project "Restore .RData into workspace at startup" setting,
-# and don't offer to save the workspace on exit unless the user chose otherwise
+# don't restore .RData when no restore option is passed on the command line
+# either, and don't offer to save the workspace on exit unless the user chose
+# otherwise
 echo "r-restore-workspace=0" >> $RSESSION_USER_CONFIG_FILE
 echo "session-save-action-default=no" >> $RSESSION_USER_CONFIG_FILE
 
