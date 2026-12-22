@@ -278,6 +278,38 @@ else
   echo "WARNING: no bundled node.js at $RSTUDIO_NODE_DIR; GitHub Copilot will not start" >&2
 fi
 
+<%- if context.fresh_session.to_s == "1" -%>
+#################
+# fresh session #
+#################
+# By default RStudio keeps its per-user session state in ~/.local/share/rstudio,
+# which every OnDemand session shares: when a job ends, the R session is
+# suspended there and the next session resumes it (workspace, open files,
+# history). For a fresh session, point RStudio's user data at a directory of
+# this job instead, so it neither resumes earlier sessions nor leaves state
+# for later ones, and don't restore or save .RData. Settings in
+# ~/.config/rstudio, packages and the user's files are unaffected.
+#
+# RSTUDIO_DATA_HOME is set by a wrapper around rsession rather than exported
+# here, so it reaches rsession however rserver builds the session environment
+# (see above). The short symlink path keeps RStudio's socket paths in limits.
+echo "[$(date +%T)] fresh session: not resuming earlier RStudio sessions or loading .RData"
+mkdir -p "$RSTUDIO_DATA_DIR/data-home"
+RSESSION_BIN="$(dirname "$(readlink -f "$(command -v rserver)")")/rsession"
+cat > "$RSTUDIO_DATA_DIR/rsession-fresh.sh" <<EOF
+#!/bin/bash
+export RSTUDIO_DATA_HOME="$RSTUDIO_DATA_DIR_SYMLINK/data-home"
+exec "$RSESSION_BIN" "\$@"
+EOF
+chmod 700 "$RSTUDIO_DATA_DIR/rsession-fresh.sh"
+EXTRA_OPTS="$EXTRA_OPTS --rsession-path=$RSTUDIO_DATA_DIR_SYMLINK/rsession-fresh.sh"
+
+# override the user/project "Restore .RData into workspace at startup" setting,
+# and don't offer to save the workspace on exit unless the user chose otherwise
+echo "r-restore-workspace=0" >> $RSESSION_USER_CONFIG_FILE
+echo "session-save-action-default=no" >> $RSESSION_USER_CONFIG_FILE
+
+<%- end -%>
 #################
 # start rserver #
 #################
