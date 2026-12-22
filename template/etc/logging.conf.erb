@@ -1,4 +1,8 @@
+# RStudio Server logging for this session, read through RS_LOG_CONF_FILE
+# (set in script.sh.erb). Logs land in the job directory next to output.log;
+# rsession takes its log directory from RS_LOG_DIR, not from log-dir here.
+# Use log-level=debug temporarily when debugging a session; it is very verbose.
 [*]
-log-level=debug
+log-level=info
 logger-type=file
 log-dir=<%= session.staged_root.join('logs') %>
