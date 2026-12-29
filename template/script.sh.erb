@@ -95,7 +95,17 @@ export COOKIE_FILE=$RSTUDIO_DATA_DIR/secure-cookie-file
 export RSERVER_CONFIG_FILE=$RSTUDIO_DATA_DIR/rserver.conf
 export RSESSION_CONFIG_FILE=$RSTUDIO_DATA_DIR/rsession.conf
 export RDATABASE_CONFIG_FILE=$RSTUDIO_DATA_DIR/db.conf
-export RSTUDIO_LOGS_DIR=$RSTUDIO_DATA_DIR/logs
+# RStudio's own logs (rserver.log, rsession-$USER.log) go to the job directory
+# next to output.log. Without these variables RStudio ignores etc/logging.conf
+# and logs warnings only, to the user's shared, rotating
+# ~/.local/share/rstudio/log, which mixes all of a user's sessions.
+# - RS_LOG_CONF_FILE: RStudio only reads a logging.conf named here or found in
+#   its config dirs; it sets the log level (etc/logging.conf.erb).
+# - RS_LOG_DIR: rsession ignores log-dir from logging.conf and always logs to
+#   the user data dir unless this is set; rsession inherits it from rserver.
+export RSTUDIO_LOGS_DIR=$WORKING_DIR/logs
+export RS_LOG_CONF_FILE=$WORKING_DIR/etc/logging.conf
+export RS_LOG_DIR=$RSTUDIO_LOGS_DIR
 export RSERVER_USER_CONFIG_FILE=$RSTUDIO_DATA_DIR/rserver.conf
 export RSESSION_USER_CONFIG_FILE=$RSTUDIO_DATA_DIR/rsession.conf
 export RDATABASE_USER_CONFIG_FILE=$RSTUDIO_DATA_DIR/db.conf
@@ -167,6 +177,8 @@ fi
 ##############################
 # make a directory for server data
 mkdir -p $RSTUDIO_DATA_DIR
+# make the directory for the RStudio logs (see RS_LOG_CONF_FILE above)
+mkdir -p $RSTUDIO_LOGS_DIR
 # create a symlink to the RSTUDIO_DATA_DIR. This is a workaround for RStudio complaining that the path to this directory is too long - essentially, we use the symlink purely as a means to shorten the path
 ln -s $RSTUDIO_DATA_DIR $RSTUDIO_DATA_DIR_SYMLINK
 
